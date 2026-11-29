@@ -68,37 +68,29 @@ fun LoginScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavC
     val googleSingInLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        when (val accountResult = auth.handleSignInResult(GoogleSignIn.getSignedInAccountFromIntent(result.data))) {
-            is AuthRes.Success -> {
-                val idToken = accountResult.data.idToken
-                if (!idToken.isNullOrEmpty()) {
-                    val credential = GoogleAuthProvider.getCredential(idToken, null)
-                    scope.launch {
-                        when (val fireUserResult = auth.signInWithGoogleCredential(credential)) {
-                            is AuthRes.Success -> {
-                                Toast.makeText(context, "Bienvenidx", Toast.LENGTH_SHORT).show()
-                                navigation.navigate(Routes.Home.route) {
-                                    popUpTo(Routes.Login.route) {
-                                        inclusive = true
-                                    }
-                                }
-                            }
-                            is AuthRes.Error -> {
-                                analytics.logError("Error Firebase Google Auth: ${fireUserResult.errorMessage}")
-                                Toast.makeText(context, "Error Firebase: ${fireUserResult.errorMessage}", Toast.LENGTH_LONG).show()
-                            }
+        when(val account = auth.handleSignInResult(GoogleSignIn.getSignedInAccountFromIntent(result.data))) {
+        is AuthRes.Success -> {
+            val credential = GoogleAuthProvider.getCredential(account?.data?.idToken, null)
+            scope.launch {
+                val fireUser = auth.signInWithGoogleCredential(credential)
+                if (fireUser != null){
+                    Toast.makeText(context, "Bienvenidx", Toast.LENGTH_SHORT).show()
+                    navigation.navigate(Routes.Home.route){
+                        popUpTo(Routes.Login.route){
+                            inclusive = true
                         }
                     }
-                } else {
-                    analytics.logError("Error Google Auth: ID token es nulo")
-                    Toast.makeText(context, "No se pudo obtener el ID token de Google", Toast.LENGTH_SHORT).show()
                 }
             }
-            is AuthRes.Error -> {
-                analytics.logError("Error SignIn: ${accountResult.errorMessage}")
-                Toast.makeText(context, accountResult.errorMessage, Toast.LENGTH_LONG).show()
-            }
         }
+        is AuthRes.Error -> {
+            analytics.logError("Error SignIn: ${account.errorMessage}")
+            Toast.makeText(context, "Error: ${account.errorMessage}", Toast.LENGTH_SHORT).show()
+        }
+        else -> {
+            Toast.makeText(context, "Error desconocido", Toast.LENGTH_SHORT).show()
+        }
+    }
     }
 
 

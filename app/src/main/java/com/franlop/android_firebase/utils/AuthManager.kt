@@ -67,7 +67,6 @@ class AuthManager(private val context: Context) {
     fun signOut() {
         auth.signOut()
         signInClient.signOut()
-        googleSignInClient.signOut()
     }
 
     fun getCurrentUser(): FirebaseUser? {
@@ -82,29 +81,23 @@ class AuthManager(private val context: Context) {
         GoogleSignIn.getClient(context, gso)
     }
 
-    fun handleSignInResult(task: Task<GoogleSignInAccount>): AuthRes<GoogleSignInAccount> {
+    fun handleSignInResult(task: Task<GoogleSignInAccount>): AuthRes<GoogleSignInAccount>? {
         return try {
             val account = task.getResult(ApiException::class.java)
             AuthRes.Success(account)
         } catch (e: ApiException) {
-            val errorDetails = when (e.statusCode) {
-                10 -> "DEVELOPER_ERROR (10): Verifique la huella SHA-1 y el paquete de la app en la consola de Firebase."
-                12500 -> "SIGN_IN_FAILED (12500): Error general al iniciar sesión con Google."
-                7 -> "NETWORK_ERROR (7): Error de conexión a internet."
-                else -> e.message ?: "Error en inicio de sesión con Google (Código ${e.statusCode})."
-            }
-            AuthRes.Error(errorDetails)
+            AuthRes.Error(e.message ?: "Google sign-in failed.")
         }
     }
 
-    suspend fun signInWithGoogleCredential(credential: AuthCredential): AuthRes<FirebaseUser> {
+    suspend fun signInWithGoogleCredential(credential: AuthCredential): AuthRes<FirebaseUser>? {
         return try {
             val firebaseUser = auth.signInWithCredential(credential).await()
             firebaseUser.user?.let {
                 AuthRes.Success(it)
-            } ?: throw Exception("Falló el inicio de sesión con credencial de Google.")
+            } ?: throw Exception("Sign in with Google failed.")
         } catch (e: Exception) {
-            AuthRes.Error(e.message ?: "Falló la autenticación en Firebase.")
+            AuthRes.Error(e.message ?: "Sign in with Google failed.")
         }
     }
 
