@@ -132,6 +132,10 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                 },
                 colors = TopAppBarDefaults.topAppBarColors(),
                 actions = {
+                    // TEMPORAL: quitar después de probar Crashlytics
+                    Button(onClick = { throw RuntimeException("Test Crash") }) {
+                        Text("Test Crash")
+                    }
                     IconButton(
                         onClick = {
                             showDialog = true

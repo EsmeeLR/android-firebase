@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -37,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -54,6 +52,7 @@ import com.franlop.android_firebase.utils.AuthManager
 import com.franlop.android_firebase.utils.AuthRes
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.coroutines.launch
 
 @Composable
@@ -69,41 +68,41 @@ fun LoginScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavC
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
         when(val account = auth.handleSignInResult(GoogleSignIn.getSignedInAccountFromIntent(result.data))) {
-        is AuthRes.Success -> {
-            val credential = GoogleAuthProvider.getCredential(account?.data?.idToken, null)
-            scope.launch {
-                val fireUser = auth.signInWithGoogleCredential(credential)
-                if (fireUser != null){
-                    Toast.makeText(context, "Bienvenidx", Toast.LENGTH_SHORT).show()
-                    navigation.navigate(Routes.Home.route){
-                        popUpTo(Routes.Login.route){
-                            inclusive = true
+            is AuthRes.Success -> {
+                val credential = GoogleAuthProvider.getCredential(account?.data?.idToken, null)
+                scope.launch {
+                    val fireUser = auth.signInWithGoogleCredential(credential)
+                    if (fireUser != null){
+                        Toast.makeText(context, "Bienvenidx", Toast.LENGTH_SHORT).show()
+                        navigation.navigate(Routes.Home.route){
+                            popUpTo(Routes.Login.route){
+                                inclusive = true
+                            }
                         }
                     }
                 }
             }
+            is AuthRes.Error -> {
+                analytics.logError("Error SignIn: ${account.errorMessage}")
+                Toast.makeText(context, "Error: ${account.errorMessage}", Toast.LENGTH_SHORT).show()
+            }
+            else -> {
+                Toast.makeText(context, "Error desconocido", Toast.LENGTH_SHORT).show()
+            }
         }
-        is AuthRes.Error -> {
-            analytics.logError("Error SignIn: ${account.errorMessage}")
-            Toast.makeText(context, "Error: ${account.errorMessage}", Toast.LENGTH_SHORT).show()
-        }
-        else -> {
-            Toast.makeText(context, "Error desconocido", Toast.LENGTH_SHORT).show()
-        }
-    }
     }
 
 
     Box(modifier = Modifier.fillMaxSize()) {
-        ClickableText(
-            text = AnnotatedString("¿No tienes una cuenta? Regístrate"),
+        Text(
+            text = "¿No tienes una cuenta? Regístrate",
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(40.dp),
-            onClick = {
-                navigation.navigate(Routes.SignUp.route)
-                analytics.logButtonClicked("Click: No tienes una cuenta? Regístrate")
-            },
+                .padding(40.dp)
+                .clickable {
+                    navigation.navigate(Routes.SignUp.route)
+                    analytics.logButtonClicked("Click: No tienes una cuenta? Regístrate")
+                },
             style = TextStyle(
                 fontSize = 14.sp,
                 fontFamily = FontFamily.Default,
@@ -156,9 +155,9 @@ fun LoginScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavC
             }
         }
         Spacer(modifier = Modifier.height(20.dp))
-        ClickableText(
-            text = AnnotatedString("¿Olvidaste tu contraseña?"),
-            onClick = {
+        Text(
+            text = "¿Olvidaste tu contraseña?",
+            modifier = Modifier.clickable {
                 navigation.navigate(Routes.ForgotPassword.route) {
                     popUpTo(Routes.Login.route) { inclusive = true }
                 }
@@ -192,6 +191,24 @@ fun LoginScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavC
             text = "Continuar con Google",
             icon = R.drawable.ic_google,
             color = Color(0xFFF1F1F1)
+        )
+        Spacer(modifier = Modifier.height(25.dp))
+        Text(
+            text = "Forzar cierre Crashlytics",
+            modifier = Modifier.clickable {
+                // TODO: Agregar aquí la acción para forzar el cierre de Crashlytics.
+                val crashlytics = FirebaseCrashlytics.getInstance()
+                crashlytics.setCustomKey("pruebaClave", "valor de la prueba clave")
+                crashlytics.log("Mensaje personalizado desde un log")
+
+                throw RuntimeException("Error forzado desde LoginScreen.")
+            },
+            style = TextStyle(
+                fontSize = 14.sp,
+                fontFamily = FontFamily.Default,
+                textDecoration = TextDecoration.Underline,
+                color = Purple40
+            )
         )
     }
 }

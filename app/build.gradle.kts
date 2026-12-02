@@ -2,6 +2,7 @@ plugins {
     id("com.google.gms.google-services")
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.google.firebase.crashlytics)
 }
 
 android {
@@ -61,6 +62,7 @@ dependencies {
     implementation(libs.firebase.database)
     implementation("com.google.android.gms:play-services-auth:21.6.0")
     implementation("androidx.navigation:navigation-compose:2.8.0")
+    implementation("com.google.firebase:firebase-crashlytics")
 
     implementation("io.coil-kt:coil-compose:2.4.0")
 
