@@ -27,6 +27,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -61,6 +63,12 @@ import com.franlop.android_firebase.utils.AnalyticsManager
 import com.franlop.android_firebase.utils.AuthManager
 import com.franlop.android_firebase.utils.FirestoreManager
 import com.franlop.android_firebase.utils.RealtimeManager
+import com.google.firebase.Firebase
+import com.google.firebase.remoteconfig.ConfigUpdate
+import com.google.firebase.remoteconfig.ConfigUpdateListener
+import com.google.firebase.remoteconfig.FirebaseRemoteConfigException
+import com.google.firebase.remoteconfig.remoteConfig
+import com.google.firebase.remoteconfig.remoteConfigSettings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,8 +79,37 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
     val user = auth.getCurrentUser()
 
     var showDialog by remember { mutableStateOf(false) }
+    var welcomeMessageState by remember { mutableStateOf("Bienvenido, bienvenida") }
+    var isButtonVisibleState by remember { mutableStateOf(true) }
 
+    val remoteConfig = remember { Firebase.remoteConfig }
     val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        val configSettings = remoteConfigSettings {
+            minimumFetchIntervalInSeconds = 3600
+        }
+        remoteConfig.setConfigSettingsAsync(configSettings)
+        remoteConfig.setDefaultsAsync(R.xml.remote_config_defaults)
+
+        remoteConfig.addOnConfigUpdateListener(object : ConfigUpdateListener {
+            override fun onUpdate(configUpdate: ConfigUpdate) {
+                if (configUpdate.updatedKeys.contains("Welcome_message") || configUpdate.updatedKeys.contains("is_button_visible")) {
+                    remoteConfig.activate().addOnCompleteListener {
+                        welcomeMessageState = remoteConfig.getString("Welcome_message")
+                        isButtonVisibleState = remoteConfig.getBoolean("is_button_visible")
+                    }
+                }
+            }
+
+            override fun onError(error: FirebaseRemoteConfigException) {}
+        })
+
+        remoteConfig.fetchAndActivate().addOnCompleteListener {
+            welcomeMessageState = remoteConfig.getString("Welcome_message")
+            isButtonVisibleState = remoteConfig.getBoolean("is_button_visible")
+        }
+    }
 
     val onLogoutConfirmed: () -> Unit = {
         auth.signOut()
@@ -117,7 +154,7 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = if(!user?.displayName.isNullOrEmpty()) "Hola ${user.displayName}" else  "Bienvenidx",
+                                text = if(!user?.displayName.isNullOrEmpty()) "$welcomeMessageState ${user.displayName}" else welcomeMessageState,
                                 fontSize = 20.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -133,7 +170,11 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                 colors = TopAppBarDefaults.topAppBarColors(),
                 actions = {
                     // TEMPORAL: quitar después de probar Crashlytics
-                    Button(onClick = { throw RuntimeException("Test Crash") }) {
+                    Button(
+                        onClick = { throw RuntimeException("Test Crash") },
+                        modifier = Modifier.alpha(if (isButtonVisibleState) 1f else 0f),
+                        enabled = isButtonVisibleState
+                    ) {
                         Text("Test Crash")
                     }
                     IconButton(
